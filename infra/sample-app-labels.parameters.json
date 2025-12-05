@@ -1,0 +1,30 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "environmentName": {
+            "value": "${AZURE_ENV_NAME}"
+        },
+        "location": {
+            "value": "${AZURE_LOCATION}"
+        },
+        "containerAppsEnvironmentId": {
+            "value": "${AZURE_CONTAINER_APPS_ENVIRONMENT_ID}"
+        },
+        "containerRegistryLoginServer": {
+            "value": "${AZURE_CONTAINER_REGISTRY_ENDPOINT}"
+        },
+        "containerRegistryName": {
+            "value": "${AZURE_CONTAINER_REGISTRY_NAME}"
+        },
+        "sharedResourceGroupName": {
+            "value": "${SHARED_RESOURCE_GROUP_NAME}"
+        },
+        "imageName": {
+            "value": "${SERVICE_SAMPLE_APP_LABELS_IMAGE_NAME}"
+        },
+        "targetLabel": {
+            "value": "${SERVICE_SAMPLE_APP_LABELS_TARGET_LABEL:=latest}"
+        }
+    }
+}

@@ -1,0 +1,106 @@
+openapi: 3.1.0
+info:
+  title: Sample App API
+  description: Azure Container Apps リビジョンモード ラボ用サンプルアプリケーション
+  version: 1.0.0
+  license:
+    name: MIT
+
+servers:
+  - url: https://{appName}.{region}.azurecontainerapps.io
+    description: Azure Container Apps
+    variables:
+      appName:
+        default: sample-app
+        description: Container App 名
+      region:
+        default: japaneast
+        description: Azure リージョン
+
+paths:
+  /:
+    get:
+      summary: アプリケーション情報を取得
+      description: |
+        アプリケーションのバージョン、リビジョンモード、ホスト名などの情報を JSON で返す。
+        トラフィック分割やスケールアウト時のレプリカ確認に使用。
+      operationId: getAppInfo
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppInfo'
+              example:
+                app_name: sample-app
+                version: "1.0.0"
+                revision_mode: Multiple
+                hostname: sample-app--abc123-6f7b8c9d0e
+                timestamp: "2025-12-03T10:30:00Z"
+
+  /health:
+    get:
+      summary: ヘルスチェック
+      description: |
+        Container Apps の liveness/readiness probe 用エンドポイント。
+        アプリケーションが正常に動作している場合は "healthy" を返す。
+      operationId: healthCheck
+      responses:
+        '200':
+          description: 正常
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: healthy
+
+components:
+  schemas:
+    AppInfo:
+      type: object
+      required:
+        - app_name
+        - version
+        - revision_mode
+        - hostname
+        - timestamp
+      properties:
+        app_name:
+          type: string
+          description: アプリケーション名
+          example: sample-app
+        version:
+          type: string
+          description: アプリケーションバージョン（ソースコードに埋め込み）
+          example: "1.0.0"
+        revision_mode:
+          type: string
+          enum:
+            - Single
+            - Multiple
+            - Labels
+          description: Container App のリビジョンモード
+          example: Multiple
+        hostname:
+          type: string
+          description: コンテナのホスト名（レプリカ識別子含む）
+          example: sample-app--abc123-6f7b8c9d0e
+        timestamp:
+          type: string
+          format: date-time
+          description: レスポンス生成時刻（ISO 8601 形式）
+          example: "2025-12-03T10:30:00Z"
+
+    HealthResponse:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - healthy
+          description: ヘルス状態
+          example: healthy

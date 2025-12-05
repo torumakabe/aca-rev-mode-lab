@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+
+# Azure Developer CLI プロジェクト定義
+# Azure Container Apps リビジョンモード ラボ
+name: aca-rev-mode-lab
+metadata:
+  template: aca-rev-mode-lab@1.0.0
+
+# インフラ設定 - Layered Provisioning
+# 共有リソース（ACR）と環境固有リソース（ACA Environment）を分離
+# Container Apps は azd deploy で作成（Revision-based deployment strategy）
+infra:
+  layers:
+    - name: shared
+      path: infra/shared
+      module: shared
+    - name: environment
+      path: infra/environment
+      module: environment
+
+# サービス定義
+# 同じソースコードから3つのサービスをデプロイ
+# 注: 各サービスで個別にビルドを実行します
+#     同一ソースのため azd package + azd publish による共有も可能ですが、
+#     ラボの手順をシンプルにするため、標準的なビルドフローを採用しています
+#     Docker のレイヤーキャッシュにより、2回目以降のビルドは高速です
+services:
+  sample-app-single:
+    project: ./src/sample-app
+    language: python
+    host: containerapp
+    module: sample-app-single
+    resourceGroup: ${AZURE_RESOURCE_GROUP_NAME}
+    docker:
+      path: ./Dockerfile
+      registry: ${AZURE_CONTAINER_REGISTRY_ENDPOINT}
+
+  sample-app-multiple:
+    project: ./src/sample-app
+    language: python
+    host: containerapp
+    module: sample-app-multiple
+    resourceGroup: ${AZURE_RESOURCE_GROUP_NAME}
+    docker:
+      path: ./Dockerfile
+      registry: ${AZURE_CONTAINER_REGISTRY_ENDPOINT}
+
+  sample-app-labels:
+    project: ./src/sample-app
+    language: python
+    host: containerapp
+    module: sample-app-labels
+    resourceGroup: ${AZURE_RESOURCE_GROUP_NAME}
+    docker:
+      path: ./Dockerfile
+      registry: ${AZURE_CONTAINER_REGISTRY_ENDPOINT}
