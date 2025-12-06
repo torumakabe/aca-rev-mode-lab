@@ -37,18 +37,18 @@ Labels モードでは、**ラベル名だけで操作**できます：
 
 | 操作 | Multiple モード | Labels モード |
 |------|----------------|--------------|
-| 新リビジョンのデプロイ | デプロイ後にトラフィック設定が必要 | `--target-label staging` で自動割り当て |
-| テスト環境へのアクセス | リビジョン名を調べて URL を構築 | `https://staging---app...` で即アクセス |
-| 本番昇格 | リビジョン名を指定してトラフィック設定 | `label swap --source staging --target prod` |
-| ロールバック | 過去のリビジョン名を調べて設定 | ラベル履歴から選択 |
+| 新リビジョンのデプロイ | デプロイ後にトラフィック設定が必要 | `--target-label green` で自動割り当て |
+| テスト環境へのアクセス | リビジョン名を調べて URL を構築 | `https://green---app...` で即アクセス |
+| 本番切り替え | リビジョン名を指定してトラフィック設定 | `--label-weight green=100` で切り替え |
+| ロールバック | 過去のリビジョン名を調べて設定 | `--label-weight blue=100` で切り戻し |
 | 不要リビジョンの整理 | 手動で非アクティブ化 | ラベル未参照で自動停止 |
 
 ### どちらを選ぶべきか
 
 | ユースケース | 推奨モード |
-|-------------|-----------|
+|-------------|------------|
 | シンプルなカナリアリリース（10%→50%→100%） | Multiple |
-| Blue-Green デプロイ | **Labels**（ラベルスワップで瞬時に切り替え） |
+| Blue-Green デプロイ | **Labels**（トラフィック切り替えで瞬時に切り替え） |
 | 複数環境（dev/staging/prod）の管理 | **Labels**（ラベル専用 URL で環境分離） |
 | 厳密なトラフィック割合の制御 | Multiple（任意の割合を設定可能） |
 | 運用の自動化・省力化 | **Labels**（リビジョン名を意識しない運用） |
@@ -74,7 +74,7 @@ az containerapp create \
   --name my-app \
   --resource-group my-rg \
   --revisions-mode labels \
-  --target-label prod
+  --target-label blue
 ```
 
 ### ラベル履歴
@@ -85,15 +85,14 @@ az containerapp create \
 az containerapp label-history show \
   --name my-app \
   --resource-group my-rg \
-  --label prod
+  --label blue
 ```
 
 ## ユースケース
 
-- **Blue-Green デプロイ**: `blue` と `green` ラベルでリビジョンを管理、ラベル入れ替えで切り替え
-- **ステージングリリース**: `staging` ラベルでテスト後、`prod` ラベルに昇格
+- **Blue-Green デプロイ**: `blue` と `green` ラベルでリビジョンを管理、トラフィック切り替えで本番を入れ替え
+- **環境分離**: dev, staging, prod を同一 Container App で管理、ラベル専用 URL でアクセス
 - **A/B テスト**: 異なるラベルにトラフィック重み付け
-- **環境分離**: dev, staging, prod を同一 Container App で管理
 
 ## URL 形式
 
@@ -104,29 +103,27 @@ https://<app-name>---<label>.<env>.<region>.azurecontainerapps.io
 ```
 
 例：
-- `https://ca-labels-xxx---staging.ashyforest-xxx.japaneast.azurecontainerapps.io`
-- `https://ca-labels-xxx---prod.ashyforest-xxx.japaneast.azurecontainerapps.io`
+- `https://ca-labels-xxx---blue.ashyforest-xxx.japaneast.azurecontainerapps.io`
+- `https://ca-labels-xxx---green.ashyforest-xxx.japaneast.azurecontainerapps.io`
 
 ## 動作の流れ
 
 ```
-[azd deploy --target-label staging]
+[初期状態]
+[ラベル: blue] ───→ [v1 リビジョン] ← 100% トラフィック
+[ラベル: green] ─→ (未割り当て)
+
+[新バージョンを green にデプロイ]
+azd publish → az containerapp update --target-label green
             ↓
-[新しいリビジョン作成]
+[ラベル: blue] ───→ [v1 リビジョン] ← 100% トラフィック
+[ラベル: green] ─→ [v2 リビジョン] ← 0% （green URL でテスト可能）
+
+[トラフィック切り替え]
+az containerapp ingress traffic set --label-weight green=100
             ↓
-[staging ラベルに自動割り当て]
-            ↓
-[staging URL でアクセス可能に]
-
-
-[ラベル: staging] ───→ [v2 リビジョン]
-  https://staging---app...
-
-[ラベル: prod] ──────→ [v1 リビジョン]
-  https://prod---app...
-
-[トラフィック分割]
-  staging: 20%, prod: 80%
+[ラベル: blue] ───→ [v1 リビジョン] ← 0% （待機）
+[ラベル: green] ─→ [v2 リビジョン] ← 100% トラフィック
 ```
 
 ## ハンズオン
@@ -148,32 +145,43 @@ az containerapp show \
 
 出力: `"Labels"`
 
-### シナリオ 1: 新しいリビジョンをラベルに割り当て
+### シナリオ 1: Green 環境への新バージョンデプロイ
 
-1. アプリケーションのバージョンを更新：
+Blue-Green デプロイメントでは、現在の本番（Blue）に影響を与えずに新バージョン（Green）をデプロイします。
+
+1. 現在のラベル割り当てとトラフィック状態を確認：
+
+```bash
+# azd の環境変数を現在のシェルに読み込み
+source <(azd env get-values)
+
+az containerapp ingress show \
+  --name $SERVICE_SAMPLE_APP_LABELS_NAME \
+  --resource-group $AZURE_RESOURCE_GROUP_NAME \
+  --query "traffic" \
+  --output table
+```
+
+2. アプリケーションのバージョンを更新：
 
 ```python
 # src/sample-app/app/main.py の APP_VERSION を変更
 APP_VERSION = "3.0.0"
 ```
 
-2. `azd publish` で新しいイメージをビルド・プッシュ：
+3. `azd publish` で新しいイメージをビルド・プッシュ：
 
 ```bash
 # sample-app-labels サービスのイメージをビルドしてレジストリにプッシュ
 azd publish sample-app-labels
 ```
 
-> 📝 **azd publish について**: `azd publish` は `azd deploy` と異なり、コンテナイメージのビルドとレジストリへのプッシュのみを行います。Container App の更新は行いません。これにより、イメージを準備してから手動で Container App を更新する柔軟なワークフローが可能になります。
+> 📝 `azd publish` の詳細は [Multiple モード](../02-multiple-mode/README.md) を参照してください。
 
-3. プッシュされたイメージを確認し、staging ラベルで新しいリビジョンを作成：
+4. プッシュされたイメージタグを確認：
 
 ```bash
-# azd の環境変数を現在のシェルに読み込み
-source <(azd env get-values)
-
-# リポジトリ名を環境変数から抽出（例: aca-rev-mode-lab/sample-app-labels-dev）
-# SERVICE_SAMPLE_APP_LABELS_IMAGE_NAME から レジストリ部分とタグを除去
+# リポジトリ名を環境変数から抽出
 REPO_NAME=$(echo $SERVICE_SAMPLE_APP_LABELS_IMAGE_NAME | sed 's|^[^/]*/||' | sed 's|:[^:]*$||')
 
 # プッシュされたイメージタグを確認
@@ -191,12 +199,9 @@ Result
 ---------------------
 azd-deploy-1764925393
 azd-deploy-1764919413
-azd-deploy-1764913295
 ```
 
-> 📝 **azd のタグ形式**: `azd publish` は `azd-deploy-<Unix タイムスタンプ>` 形式でタグを生成します。数字が大きいほど新しいイメージです。一番上のタグが最新です。
-
-4. 監視スクリプトを起動して prod ラベルへの影響を確認：
+5. 監視スクリプトを起動して本番（blue ラベル）への影響を確認：
 
 ```bash
 # 別ターミナルで監視スクリプトを起動
@@ -204,9 +209,9 @@ source <(azd env get-values)
 ./scripts/monitor-app.sh --url $SERVICE_SAMPLE_APP_LABELS_URI --interval 1
 ```
 
-> 📝 **確認ポイント**: この監視は prod ラベル（本番トラフィック）を対象としています。次のステップで staging ラベルに新しいリビジョンをデプロイしますが、prod ラベルのレスポンスには影響がないことを確認できます。
+> 📝 **確認ポイント**: blue ラベル（現在の本番）を監視します。green ラベルへのデプロイ中も影響がないことを確認できます。
 
-5. 最新のイメージタグで staging ラベルに新しいリビジョンを作成：
+6. 最新のイメージタグで green ラベルに新しいリビジョンを作成：
 
 ```bash
 # 最新タグを変数に設定（上記出力の一番上のタグ）
@@ -216,54 +221,63 @@ az containerapp update \
   --name $SERVICE_SAMPLE_APP_LABELS_NAME \
   --resource-group $AZURE_RESOURCE_GROUP_NAME \
   --image ${AZURE_CONTAINER_REGISTRY_ENDPOINT}/${REPO_NAME}:${IMAGE_TAG} \
-  --target-label staging
+  --target-label green
 ```
 
-6. staging ラベルの URL で新しいリビジョンを確認：
+7. green ラベルの URL で新しいリビジョンをテスト：
 
 ```bash
-# staging ラベルの URL を構築（<app-name>---<label>.<env>.<region>... の形式）
-# SERVICE_SAMPLE_APP_LABELS_URI のアプリ名部分の後に "---staging" を挿入
-STAGING_URL=$(echo $SERVICE_SAMPLE_APP_LABELS_URI | sed 's|://\([^.]*\)\.|://\1---staging.|')
+# green ラベルの URL を構築
+GREEN_URL=$(echo $SERVICE_SAMPLE_APP_LABELS_URI | sed 's|://\([^.]*\)\.|://\1---green.|')
 
 # バージョンを確認（3.0.0 が返れば成功）
-curl -s ${STAGING_URL} | jq .version
+curl -s ${GREEN_URL} | jq .version
 ```
 
-> 📝 **ラベル専用 URL**: Labels モードでは各ラベルに専用の URL が割り当てられます。`<app-name>---<label>.<env>.<region>.azurecontainerapps.io` の形式です。これにより、本番トラフィックに影響を与えずに新しいリビジョンをテストできます。
+> 📝 本番トラフィックに影響を与えずに、green URL でテストできます。
 
 ### シナリオ 2: ラベル履歴の確認
+
+ラベルにどのリビジョンが割り当てられてきたかの履歴を確認できます。
 
 ```bash
 az containerapp label-history show \
   --name $SERVICE_SAMPLE_APP_LABELS_NAME \
   --resource-group $AZURE_RESOURCE_GROUP_NAME \
-  --label staging \
+  --label green \
   --output json
 ```
 
-### シナリオ 3: ラベルのスワップ（Blue-Green）
+### シナリオ 3: 本番トラフィックの切り替え（Blue → Green）
+
+テストが完了したら、トラフィックを green ラベルに切り替えます。
 
 ```bash
-# staging を prod に昇格
-az containerapp revision label swap \
-  --name $SERVICE_SAMPLE_APP_LABELS_NAME \
-  --resource-group $AZURE_RESOURCE_GROUP_NAME \
-  --source staging \
-  --target prod
-```
-
-### シナリオ 4: トラフィック分割（ラベルベース）
-
-```bash
+# トラフィックを green ラベルに 100% 切り替え
 az containerapp ingress traffic set \
   --name $SERVICE_SAMPLE_APP_LABELS_NAME \
   --resource-group $AZURE_RESOURCE_GROUP_NAME \
-  --label-weight staging=20 prod=80
+  --label-weight green=100
+
+# 結果を確認（監視スクリプトでバージョンが 3.0.0 に変わることを確認）
 ```
+
+> 📝 **ポイント**: Blue-Green デプロイでは、`label swap` は不要です。トラフィックを切り替えるだけで本番環境を入れ替えられます。
+
+### シナリオ 4: ロールバック
+
+問題が発生した場合、元の blue ラベルにトラフィックを戻します。
+
+```bash
+# 元の blue ラベル（旧バージョン）にロールバック
+az containerapp ingress traffic set \
+  --name $SERVICE_SAMPLE_APP_LABELS_NAME \
+  --resource-group $AZURE_RESOURCE_GROUP_NAME \
+  --label-weight blue=100
+```
+
+> 📝 Blue-Green パターンでは、旧バージョンのリビジョンがラベルに割り当てられたまま残っているため、ラベル名だけでロールバックできます。ただし、Scale to zero（minReplicas: 0）の場合はコールドスタートが発生します。
 
 ## 次のステップ
 
-- [azd での操作](azd-operations.md)
-- [Azure CLI での操作](cli-operations.md)
 - [ツール比較へ進む](../04-tool-comparison/README.md)

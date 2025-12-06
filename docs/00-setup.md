@@ -6,7 +6,7 @@
 
 ### 動作確認環境
 
-- **動作確認済み**: Ubuntu 22.04(WSL)
+- **動作確認済み**: macOS Tahoe 26.1, Ubuntu 22.04(WSL)
 
 ### 必要なツール
 
@@ -18,7 +18,7 @@
 | uv | 0.7.2 | `uv --version` | [uv のインストール](https://docs.astral.sh/uv/getting-started/installation/) |
 | jq | 1.6 | `jq --version` | [jq のインストール](https://jqlang.github.io/jq/download/) |
 
-> ⚠️ **重要**: このラボでは azd 1.22 以降が必要です。Layered Provisioning 機能が beta となり、別途有効化が不要になりました。
+> ⚠️ **重要**: このラボでは azd 1.22 以降が必要です
 
 ### Azure サブスクリプション
 
@@ -91,6 +91,8 @@ cd aca-rev-mode-lab
 # すべてのリソースをデプロイ
 azd up
 ```
+
+プロンプト `? Enter a unique environment name:` には、`dev` など環境を識別できる名前を入力してください。azd では複数の環境（dev, staging, prod など）を作成し、`azd env select` で切り替えて使用できます。詳細は [azd 環境の概要](https://learn.microsoft.com/ja-jp/azure/developer/azure-developer-cli/environments-overview) を参照してください。
 
 このコマンドは以下を実行します：
 1. **shared レイヤー**: 共有リソースグループ (`rg-aca-rev-mode-lab-shared`) と Azure Container Registry のデプロイ

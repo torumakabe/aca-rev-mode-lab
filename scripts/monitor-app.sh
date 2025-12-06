@@ -28,7 +28,9 @@ TOTAL_REQUESTS=0
 SUCCESS_REQUESTS=0
 FAILED_REQUESTS=0
 TOTAL_RESPONSE_TIME=0
-declare -A HOSTNAME_COUNTS
+# ホスト名カウント用（macOS bash 3.2 互換のため連想配列を使用しない）
+HOSTNAMES=""
+HOSTNAME_COUNTS_DATA=""
 
 # ============================================================================
 # ヘルプメッセージ
@@ -179,12 +181,8 @@ send_request() {
 
     if [[ "$http_code" == "200" ]]; then
         ((SUCCESS_REQUESTS++)) || true
-        # ホスト名カウント更新
-        if [[ -n "${HOSTNAME_COUNTS[$hostname]+_}" ]]; then
-            HOSTNAME_COUNTS[$hostname]=$((HOSTNAME_COUNTS[$hostname] + 1))
-        else
-            HOSTNAME_COUNTS[$hostname]=1
-        fi
+        # ホスト名カウント更新（連想配列を使わない方法）
+        update_hostname_count "$hostname"
     else
         ((FAILED_REQUESTS++)) || true
     fi
@@ -203,6 +201,44 @@ send_request() {
     else
         output_line "$timestamp | $http_code | ${response_time}ms | $hostname | v$version"
     fi
+}
+
+# ============================================================================
+# ホスト名カウント関数（macOS bash 3.2 互換）
+# ============================================================================
+update_hostname_count() {
+    local hostname="$1"
+    local found=false
+    local new_data=""
+
+    # 既存のホスト名を検索してカウント更新
+    while IFS='|' read -r h c; do
+        if [[ -z "$h" ]]; then continue; fi
+        if [[ "$h" == "$hostname" ]]; then
+            new_data="${new_data}${h}|$((c + 1))"$'\n'
+            found=true
+        else
+            new_data="${new_data}${h}|${c}"$'\n'
+        fi
+    done <<< "$HOSTNAME_COUNTS_DATA"
+
+    # 新しいホスト名の場合は追加
+    if [[ "$found" == false ]]; then
+        new_data="${new_data}${hostname}|1"$'\n'
+    fi
+
+    HOSTNAME_COUNTS_DATA="$new_data"
+}
+
+get_hostname_count() {
+    local hostname="$1"
+    while IFS='|' read -r h c; do
+        if [[ "$h" == "$hostname" ]]; then
+            echo "$c"
+            return
+        fi
+    done <<< "$HOSTNAME_COUNTS_DATA"
+    echo "0"
 }
 
 # ============================================================================
@@ -230,12 +266,13 @@ show_summary() {
     echo "Avg response time: ${avg_response_time}ms"
     echo "Hostname distribution:"
 
-    for hostname in "${!HOSTNAME_COUNTS[@]}"; do
-        local count=${HOSTNAME_COUNTS[$hostname]}
+    # ホスト名分布を表示（連想配列を使わない方法）
+    while IFS='|' read -r hostname count; do
+        if [[ -z "$hostname" ]]; then continue; fi
         local percentage
         percentage=$(echo "scale=1; $count * 100 / $TOTAL_REQUESTS" | bc)
         echo "  $hostname: $count (${percentage}%)"
-    done
+    done <<< "$HOSTNAME_COUNTS_DATA"
 }
 
 # ============================================================================

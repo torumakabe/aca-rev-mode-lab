@@ -141,11 +141,11 @@
 
 ### Implementation for User Story 2
 
-- [x] T020 [P] [US2] `docs/01-single-mode/README.md` を作成（Single モード概要、特徴、ユースケース）
-- [x] T021 [P] [US2] `docs/01-single-mode/azd-operations.md` を作成（azd でのデプロイ・更新手順）
-- [x] T022 [P] [US2] `docs/01-single-mode/cli-operations.md` を作成（Azure CLI での操作ガイド）
+- [x] T020 [P] [US2] `docs/01-single-mode/README.md` を作成（Single モード概要、特徴、ユースケース、ハンズオン手順を統合）
 
 **Checkpoint**: Single モードでのリビジョン自動切り替えを体験・理解可能
+
+> **Note (2025-12-06)**: T021, T022 は削除。ドキュメント陳腐化防止のため、azd-operations.md と cli-operations.md は README.md に統合。
 
 ---
 
@@ -157,11 +157,9 @@
 
 ### Implementation for User Story 5
 
-- [x] T023 [P] [US5] `docs/04-tool-comparison/README.md` を作成（ツール比較概要、役割分担表）
-- [x] T024 [P] [US5] `docs/04-tool-comparison/state-drift.md` を作成（状態乖離の解説、体験シナリオ A/B/C）
-- [x] T025 [P] [US5] `docs/04-tool-comparison/best-practices.md` を作成（併用のベストプラクティス、推奨ワークフロー）
+- [x] T023 [P] [US5] `docs/04-tool-comparison/README.md` を作成（ツール比較概要、役割分担表、構成ドリフトの注意点）
 
-**Checkpoint**: azd と Azure CLI の併用時の状態乖離を体験・理解可能
+**Checkpoint**: azd と Azure CLI の併用時の構成ドリフトを体験・理解可能
 
 ---
 
@@ -173,12 +171,12 @@
 
 ### Implementation for User Story 3
 
-- [x] T026 [P] [US3] `docs/02-multiple-mode/README.md` を作成（Multiple モード概要、特徴、ユースケース）
-- [x] T027 [P] [US3] `docs/02-multiple-mode/azd-operations.md` を作成（azd でのデプロイ手順）
-- [x] T028 [P] [US3] `docs/02-multiple-mode/cli-operations.md` を作成（Azure CLI でのリビジョン管理、トラフィック分割）
+- [x] T026 [P] [US3] `docs/02-multiple-mode/README.md` を作成（Multiple モード概要、特徴、ユースケース、ハンズオン手順を統合）
 - [x] T029 [P] [US3] `docs/02-multiple-mode/traffic-split.md` を作成（トラフィック分割の詳細、設定例、監視スクリプトでの確認方法）
 
 **Checkpoint**: Multiple モードでのトラフィック分割を体験・理解可能
+
+> **Note (2025-12-06)**: T027, T028 は削除。ドキュメント陳腐化防止のため、azd-operations.md と cli-operations.md は README.md に統合。
 
 ---
 
@@ -190,11 +188,11 @@
 
 ### Implementation for User Story 4
 
-- [x] T030 [P] [US4] `docs/03-labels-mode/README.md` を作成（Labels モード概要、プレビュー機能の注意点）
-- [x] T031 [P] [US4] `docs/03-labels-mode/azd-operations.md` を作成（azd でのデプロイ手順）
-- [x] T032 [P] [US4] `docs/03-labels-mode/cli-operations.md` を作成（Azure CLI でのラベル管理、label add/swap/remove）
+- [x] T030 [P] [US4] `docs/03-labels-mode/README.md` を作成（Labels モード概要、プレビュー機能の注意点、ハンズオン手順を統合）
 
 **Checkpoint**: Deployment labels でのラベル経由アクセスを体験・理解可能
+
+> **Note (2025-12-06)**: T031, T032 は削除。ドキュメント陳腐化防止のため、azd-operations.md と cli-operations.md は README.md に統合。
 
 ---
 
@@ -202,8 +200,6 @@
 
 **Purpose**: 全体的な品質向上と補足ドキュメント
 
-- [x] T033 [P] `docs/appendix/command-reference.md` を作成（azd/Azure CLI コマンドリファレンス）
-- [x] T034 [P] `docs/appendix/troubleshooting.md` を作成（よくある問題と解決方法）
 - [x] T035 quickstart.md の手順を実環境で検証し、必要に応じて修正
 - [x] T036 すべてのドキュメントで日本語表記の統一性を確認
 - [x] T037 README.md にラボ全体のナビゲーションリンクを追加
@@ -378,19 +374,36 @@ Task T070, T071, T072: "infra/sample-app-labels.bicep の更新"
 
 | Metric | Value |
 |--------|-------|
-| **Total Tasks** | 75 |
-| **Completed Tasks** | 75 |
+| **Total Tasks** | 65 |
+| **Completed Tasks** | 65 |
 | **Pending Tasks** | 0 (T062: 手動テスト) |
 | **Setup Tasks** | 4 (完了) |
 | **Foundational Tasks** | 11 (完了) |
 | **US1 Tasks** | 4 (完了) |
 | **RG分離 Tasks (Phase 3.5)** | 22 (完了) |
-| **US2 Tasks** | 3 (完了) |
-| **US5 Tasks** | 3 (完了) |
-| **US3 Tasks** | 4 (完了) |
-| **US4 Tasks** | 3 (完了) |
-| **Polish Tasks** | 9 (完了) |
-| **ゼロダウンタイム Tasks (Phase 9)** | 12 (12 完了) |
+| **US2 Tasks** | 1 (完了、2タスク削除) |
+| **US5 Tasks** | 1 (完了、2タスク削除) |
+| **US3 Tasks** | 2 (完了、2タスク削除) |
+| **US4 Tasks** | 1 (完了、2タスク削除) |
+| **Polish Tasks** | 7 (完了、2タスク削除) |
+| **ゼロダウンタイム Tasks (Phase 9)** | 12 (完了) |
+
+### ドキュメント削減による変更 (2025-12-06)
+
+| 削除されたタスク | 理由 |
+|----------------|------|
+| T021 `docs/01-single-mode/azd-operations.md` | README.md に統合 |
+| T022 `docs/01-single-mode/cli-operations.md` | README.md に統合 |
+| T027 `docs/02-multiple-mode/azd-operations.md` | README.md に統合 |
+| T028 `docs/02-multiple-mode/cli-operations.md` | README.md に統合 |
+| T031 `docs/03-labels-mode/azd-operations.md` | README.md に統合 |
+| T032 `docs/03-labels-mode/cli-operations.md` | README.md に統合 |
+| T033 `docs/appendix/command-reference.md` | 陳腐化防止のため削除 |
+| T034 `docs/appendix/troubleshooting.md` | 陳腐化防止のため削除 |
+| T024 `docs/04-tool-comparison/configuration-drift.md` | README.md に統合 |
+| T025 `docs/04-tool-comparison/workflow-guide.md` | README.md に統合 |
+
+**理由**: Azure Container Apps、azd、Bicep は進化が著しく、個別のリファレンスドキュメントは陳腐化しやすい。各モードの README.md にハンズオン手順を統合することで、メンテナンス性を向上。
 
 ### Phase 9 タスク内訳
 

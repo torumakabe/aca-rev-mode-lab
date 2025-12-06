@@ -4,11 +4,20 @@ Azure Container Apps の 3 つのリビジョンモード（Single、Multiple、
 
 ## 概要
 
-このラボでは、Azure Container Apps のリビジョン管理機能を体験を通じて理解します：
+Azure Container Apps のリビジョンモードに Deployment labels が追加され、3つのモードが利用できるようになりました。このラボには以下の価値があります：
+
+- **3 つのリビジョンモードを触って比較**: Single、Multiple、Labels モードを試用し、違いを体感
+- **Azure Developer CLI (azd) と Azure CLI の使い分けを学習**: `azd deploy` と `azd publish` の違い、CLI との併用パターンを実践
+- **構成ドリフトを安全に体験**: IaC と手動操作の競合を理解し、適切な対処法を習得
+- **azd の新機能を体験**: Layered Provisioning や Container Apps 向け provision/deploy 分離機能を活用
+
+> 💡 **本番環境では**: デプロイパイプラインを構築して運用するケースが一般的です。このラボは理解のために手作業を多用していますが、ここで得た知識と経験をパイプライン設計に活かしてください。
+
+### リビジョンモードとは
 
 - **Single モード**: 新しいリビジョンがデプロイされると自動的にトラフィックが切り替わる
 - **Multiple モード**: 複数のリビジョンを同時に実行し、トラフィック分割が可能
-- **Deployment labels モード**: リビジョンにラベルを割り当て、ラベル経由でアクセス可能
+- **Deployment labels モード**: リビジョン名を意識せず、ラベル（blue/green など）でトラフィック制御
 
 ## クイックスタート
 
@@ -29,8 +38,6 @@ azd down
 ```
 
 > 📋 **前提条件・詳細手順**: [環境セットアップガイド](docs/00-setup.md) を参照してください。
-> 
-> 主な要件: Azure CLI (containerapp 拡張機能)、azd 1.21+、Docker、uv
 
 ## ラボコンテンツ
 
@@ -50,16 +57,11 @@ azd down
 
 - [azd と Azure CLI の使い分け](docs/04-tool-comparison/README.md)
 
-### 付録
-
-- [コマンドリファレンス](docs/appendix/command-reference.md)
-- [トラブルシューティング](docs/appendix/troubleshooting.md)
-
 ## アーキテクチャ
 
-### Layered Provisioning 構成
+### azd Layered Provisioning 構成
 
-このラボでは Layered Provisioning を使用して、**2 つの独立したリソースグループ**にリソースを分離してデプロイします。
+このラボでは azd Layered Provisioning を使用して、**2 つの独立したリソースグループ**にリソースを分離してデプロイします。
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -105,11 +107,29 @@ source <(azd env get-values)
 ./scripts/monitor-app.sh --url $SERVICE_SAMPLE_APP_MULTIPLE_URI --interval 1
 ```
 
+## azd deploy の動作について
+
+このラボでは [Azure Container Apps 向け provision/deploy 分離機能](https://github.com/Azure/azure-dev/issues/4232) を使用しています。
+
+**分離の仕組み**:
+- `azd provision`: Container Apps **環境**（CAE）を作成（Container App は作成しない）
+- `azd deploy`: Container **App** を作成・更新（Bicep 適用 + イメージプッシュ）
+
+従来の azd では、構成変更は `azd provision` で、イメージ変更は `azd deploy` で行われ、**それぞれが新しいリビジョンを作成**していました。この分離機能により、`azd deploy` で構成とイメージを**1つのリビジョンにまとめて適用**できるようになりました。
+
+| コマンド | 従来の動作 | このラボでの動作 |
+|----------|-----------|-----------------|
+| `azd provision` | Bicep 適用 → 新リビジョン作成 | Bicep 適用（環境・共有リソースのみ） |
+| `azd deploy` | イメージ変更 → また新リビジョン作成 | ビルド + プッシュ + **Bicep 適用**（1リビジョン） |
+| `azd publish` | - | ビルド + プッシュのみ |
+
+> ⚠️ **CLI との併用時の注意**: CLI で行ったトラフィック分割やラベル設定は `azd deploy` で上書きされます。CLI と併用する場合は `azd publish` を使用してください。
+
 ## 技術スタック
 
 - **インフラストラクチャ**: Bicep
-- **オーケストレーション**: Azure Developer CLI (azd) 1.21+
-- **サンプルアプリケーション**: Python 3.12+ / FastAPI / uv
+- **オーケストレーション**: Azure Developer CLI (azd)
+- **サンプルアプリケーション**: Python / FastAPI / uv
 - **コンテナ**: Azure Container Apps
 
 ## ライセンス

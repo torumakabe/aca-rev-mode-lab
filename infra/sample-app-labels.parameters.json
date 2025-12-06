@@ -24,7 +24,7 @@
             "value": "${SERVICE_SAMPLE_APP_LABELS_IMAGE_NAME}"
         },
         "targetLabel": {
-            "value": "${SERVICE_SAMPLE_APP_LABELS_TARGET_LABEL:=latest}"
+            "value": "${SERVICE_SAMPLE_APP_LABELS_TARGET_LABEL:=blue}"
         }
     }
 }

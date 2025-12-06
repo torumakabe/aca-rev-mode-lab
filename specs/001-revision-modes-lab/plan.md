@@ -1,47 +1,41 @@
-# Implementation Plan: ゼロダウンタイムデプロイ設定
+# Implementation Plan: Azure Container Apps リビジョンモード ラボ
 
-**Branch**: `001-revision-modes-lab` | **Date**: 2025-12-05 | **Spec**: [spec.md](./spec.md)
-**Input**: Feature specification from `/specs/001-revision-modes-lab/spec.md` - FR-018, FR-019
+**Branch**: `001-revision-modes-lab` | **Date**: 2025-12-03（更新: 2025-12-06） | **Spec**: [spec.md](./spec.md)
+**Input**: Feature specification from `/specs/001-revision-modes-lab/spec.md`
 
-**Note**: This plan extends the existing implementation to add zero-downtime deployment settings.
+**Status**: ✅ 実装完了（ドキュメント最適化済み）
 
 ## Summary
 
-監視スクリプトでステータスコード 000（接続失敗）が発生する問題を解決し、リビジョン切り替え時の成功率を 99% 以上に向上させる。現在の設定 `minReplicas: 0` によるコールドスタートと、プローブ設定の最適化不足が原因。
-
-**技術アプローチ**:
-1. `minReplicas` を 0 から 1 に変更（コールドスタート防止）
-2. Startup Probe を追加（初期起動の猶予確保）
-3. Readiness Probe を最適化（準備完了の早期検出）
-4. Liveness Probe の既存設定を維持
+Azure Container Apps の 3 つのリビジョンモード（Single、Multiple、Labels）を学習するためのラボ環境を提供する。azd 1.21+ の Layered Provisioning を使用し、共有リソース（ACR）と環境固有リソースを分離。Python/FastAPI ベースのサンプルアプリケーションと監視スクリプトにより、各モードの動作を可視化する。
 
 ## Technical Context
 
-**Language/Version**: Bicep（Azure IaC）  
-**Primary Dependencies**: Azure Container Apps API 2024-03-01 (Single/Multiple), 2024-10-02-preview (Labels)  
-**Storage**: N/A  
-**Testing**: 監視スクリプト（scripts/monitor-app.sh）による手動検証  
+**Language/Version**: Python 3.12+  
+**Primary Dependencies**: FastAPI, uvicorn, uv（プロジェクト管理）  
+**Infrastructure**: Bicep（Azure IaC）、Azure Developer CLI 1.21+  
+**Container Apps API**: 2024-03-01（Single/Multiple）、2024-10-02-preview（Labels）  
+**Storage**: N/A（ステートレスアプリケーション）  
+**Testing**: pytest  
 **Target Platform**: Azure Container Apps  
-**Project Type**: IaC ラボプロジェクト  
-**Performance Goals**: リビジョン切り替え時の成功率 99% 以上（FR-019）  
-**Constraints**: ラボ用途のため、コスト最適化より可用性を優先  
-**Scale/Scope**: 3 つの Container App（Single、Multiple、Labels）
+**Project Type**: Lab/Tutorial  
+**Performance Goals**: ゼロダウンタイムデプロイ（成功率 99%+）  
+**Constraints**: minReplicas: 1、適切なプローブ設定  
+**Scale/Scope**: 学習者 1 名が 1 時間で完了可能なラボ
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-| 原則 | 状態 | 備考 |
-|------|------|------|
-| I. Infrastructure as Code | ✅ PASS | Bicep で定義、Portal 操作なし |
-| II. 再現性 | ✅ PASS | パラメータ化済み、azd で一括デプロイ可能 |
-| III. ドキュメント駆動 | ✅ PASS | spec.md に FR-018/FR-019 として仕様化済み |
-| IV. セキュリティ・バイ・デフォルト | ✅ PASS | Managed Identity 使用、変更なし |
-| V. シンプルさ | ✅ PASS | 既存構造を維持、プローブ設定のみ変更 |
-| VI. ドキュメント言語 | ✅ PASS | 日本語ドキュメント |
-| VII. ドキュメント配置と管理 | ✅ PASS | specs/ 配下に計画を配置 |
-
-**Gate Status**: ✅ ALL PASSED
+| 原則 | ステータス | 備考 |
+|------|----------|------|
+| I. Infrastructure as Code | ✅ PASS | Bicep で全リソースを定義 |
+| II. 再現性 | ✅ PASS | `azd up` で完全再現、`azd down` で完全削除 |
+| III. ドキュメント駆動 | ✅ PASS | 各モードの README.md にハンズオン手順を統合 |
+| IV. セキュリティ・バイ・デフォルト | ✅ PASS | Managed Identity で ACR 認証 |
+| V. シンプルさ | ✅ PASS | リファレンス系ドキュメントを削減し、README に統合 |
+| VI. ドキュメント言語 | ✅ PASS | 日本語で記述 |
+| VII. ドキュメント配置と管理 | ✅ PASS | 陳腐化防止のためドキュメント構造を最適化 |
 
 ## Project Structure
 
@@ -49,33 +43,86 @@
 
 ```text
 specs/001-revision-modes-lab/
-├── plan.md              # This file (Phase 9 追加)
-├── research.md          # Phase 0 完了済み
-├── data-model.md        # Phase 1 完了済み
-├── quickstart.md        # Phase 1 完了済み
-├── contracts/           # Phase 1 完了済み
-└── tasks.md             # Phase 2 完了済み（Phase 9 タスク追加予定）
+├── plan.md              # This file
+├── research.md          # Phase 0 output - Complete
+├── data-model.md        # Phase 1 output - Complete
+├── quickstart.md        # Phase 1 output - Complete
+├── contracts/           # Phase 1 output - Complete
+│   └── sample-app.yaml  # OpenAPI spec
+├── spec.md              # Feature specification
+└── tasks.md             # Phase 2 output - Complete
 ```
 
 ### Source Code (repository root)
 
 ```text
+src/
+└── sample-app/              # Python/FastAPI サンプルアプリケーション
+    ├── pyproject.toml       # uv プロジェクト定義
+    ├── Dockerfile           # マルチステージビルド
+    └── app/
+        ├── __init__.py
+        └── main.py          # FastAPI アプリケーション
+
 infra/
-├── sample-app-single.bicep        # 変更対象: minReplicas, Startup Probe, Readiness Probe
-├── sample-app-multiple.bicep      # 変更対象: 同上
-└── sample-app-labels.bicep        # 変更対象: 同上
+├── abbreviations.json       # リソース名略称
+├── shared/                  # 共有レイヤー（ACR）
+│   ├── shared.bicep
+│   ├── shared.parameters.json
+│   └── acr.bicep
+├── environment/             # 環境レイヤー（Container Apps Environment）
+│   ├── environment.bicep
+│   ├── environment.parameters.json
+│   └── aca-env.bicep
+├── sample-app-single.bicep          # Single モード
+├── sample-app-single.parameters.json
+├── sample-app-multiple.bicep        # Multiple モード
+├── sample-app-multiple.parameters.json
+├── sample-app-labels.bicep          # Labels モード
+├── sample-app-labels.parameters.json
+└── acr-role-assignment.bicep        # ACR ロール割り当て
 
 scripts/
-└── monitor-app.sh                 # 検証用（変更なし）
+└── monitor-app.sh           # 可用性監視スクリプト
+
+docs/
+├── 00-setup.md              # セットアップガイド
+├── 01-single-mode/
+│   └── README.md            # Single モード（ハンズオン統合）
+├── 02-multiple-mode/
+│   ├── README.md            # Multiple モード（ハンズオン統合）
+│   └── traffic-split.md     # トラフィック分割詳細
+├── 03-labels-mode/
+│   └── README.md            # Labels モード（ハンズオン統合）
+└── 04-tool-comparison/
+    └── README.md            # ツール比較概要（構成ドリフトの注意点含む）
 ```
 
-**Structure Decision**: 既存の Bicep ファイル構造を維持。`template.scale` と `template.containers[].probes` セクションのみ変更。
+**Structure Decision**: 各モードの操作ガイド（azd-operations.md、cli-operations.md）は README.md に統合。Azure CLI/azd/Bicep の進化に伴うドキュメント陳腐化を防止。
+
+## Recent Changes
+
+### 2025-12-06: ドキュメント構造最適化
+
+**削除されたファイル**:
+- `docs/01-single-mode/azd-operations.md`
+- `docs/01-single-mode/cli-operations.md`
+- `docs/02-multiple-mode/azd-operations.md`
+- `docs/02-multiple-mode/cli-operations.md`
+- `docs/03-labels-mode/azd-operations.md`
+- `docs/03-labels-mode/cli-operations.md`
+
+**理由**: 
+- Azure Container Apps、azd、Bicep は進化が著しく、個別のリファレンスドキュメントは陳腐化しやすい
+- 各モードの README.md にハンズオン手順が既に含まれており、重複を解消
+- 公式ドキュメントへのリンクで最新情報を参照可能
+
+**更新されたファイル**:
+- `docs/01-single-mode/README.md` - 削除されたファイルへのリンクを削除
+- `docs/02-multiple-mode/README.md` - 削除されたファイルへのリンクを削除
+- `docs/03-labels-mode/README.md` - 削除されたファイルへのリンクを削除
+- `specs/001-revision-modes-lab/spec.md` - ディレクトリ構造と FR-011 を更新
 
 ## Complexity Tracking
 
-> N/A - Constitution Check に違反なし
-
-| Violation | Why Needed | Simpler Alternative Rejected Because |
-|-----------|------------|-------------------------------------|
-| [e.g., 4th project] | [current need] | [why 3 projects insufficient] |
-| [e.g., Repository pattern] | [specific problem] | [why direct DB access insufficient] |
+該当なし - 憲章違反はなし

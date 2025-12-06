@@ -125,7 +125,7 @@
 - **FR-009**: 共有リソースは一度だけデプロイし、複数の環境（dev、staging 等）で再利用できること
 - **FR-009a**: `azd down` 実行時は共有リソースグループと環境リソースグループの両方を削除すること（ラボ環境のクリーンアップ）
 - **FR-010**: Container App のデプロイは provisioning から分離し、`azd deploy` で独立して実行できること
-- **FR-011**: 各リビジョンモードに対して、azd と Azure CLI それぞれの操作方法をドキュメント化すること
+- **FR-011**: 各リビジョンモードの README.md に azd と Azure CLI それぞれの操作方法を含めてドキュメント化すること（陳腐化防止のため個別のリファレンスファイルは作成しない）
 - **FR-012**: azd と Azure CLI の操作が及ぼす影響（状態変更、副作用）を明確に説明すること
 - **FR-013**: azd 管理下のリソースに対して Azure CLI で操作した場合の影響を体験できるシナリオを含めること
 - **FR-014**: 操作中のアプリケーション可用性を監視するため、一定間隔でリクエストを送信するスクリプトを提供すること
@@ -342,17 +342,24 @@ infra/
 
 ### Container Apps の Provisioning 分離
 
-Azure Developer CLI 1.20 では、Container Apps を provisioning から分離できる機能が追加された。これにより：
+Azure Developer CLI では、[Container Apps 向け provision/deploy 分離機能](https://github.com/Azure/azure-dev/issues/4232) が追加された。
 
-1. **インフラ変更とアプリデプロイの分離**: Container Apps Environment などのインフラは `azd provision` で管理し、Container App 自体は `azd deploy` で管理
+**分離の仕組み**:
+- `azd provision`: Container Apps **環境**（CAE）を作成（Container App は作成しない）
+- `azd deploy`: Container **App** を作成・更新（Bicep 適用 + イメージプッシュ）
+
+従来の azd では、構成変更は `azd provision` で、イメージ変更は `azd deploy` で行われ、**それぞれが新しいリビジョンを作成**していた。この分離機能により、`azd deploy` で構成とイメージを**1つのリビジョンにまとめて適用**できるようになった。
+
+**メリット**:
+1. **リビジョン作成の効率化**: 構成変更とイメージ更新が1つのリビジョンに統合
 2. **高速なイテレーション**: アプリケーションの更新時にインフラの再プロビジョニングが不要
-3. **リビジョン管理の柔軟性**: `azd deploy` でリビジョンを作成し、トラフィック分割を制御
+3. **Bicep での構成管理**: スケール設定、環境変数、プローブなどをコードで管理しつつデプロイ
 
 ### レイヤー別リソース構成
 
 | レイヤー | リソースグループ | リソース | 管理コマンド | 説明 |
 |---------|-----------------|---------|-------------|------|
-| **shared** | `rg-{project}-{env}-shared` | Azure Container Registry | `azd provision --layer shared` | コンテナイメージの保存。全環境で共有 |
+| **shared** | `rg-{project}-shared` | Azure Container Registry | `azd provision --layer shared` | コンテナイメージの保存。全環境で共有 |
 | **environment** | `rg-{project}-{env}` | Container Apps Environment | `azd provision --layer environment` | Container App のホスト環境 |
 | **environment** | `rg-{project}-{env}` | Log Analytics Workspace | `azd provision --layer environment` | ログとメトリクスの収集 |
 | **deploy** | `rg-{project}-{env}` | Container App | `azd deploy` | リビジョンモードを設定するアプリケーション |
@@ -452,7 +459,7 @@ services:
 
 ### azd と Azure CLI の併用時の注意点
 
-#### 状態の乖離（State Drift）
+#### 構成ドリフト（Configuration Drift）
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -494,9 +501,9 @@ services:
 | リビジョン管理 | Azure CLI | azd にはリビジョン管理コマンドなし |
 | 緊急ロールバック | Azure CLI | 即座にトラフィックを切り替え可能 |
 
-### ラボシナリオ：状態乖離の体験
+### ラボシナリオ：構成ドリフトの体験
 
-以下のシナリオで、azd と Azure CLI の併用による状態乖離を体験する：
+以下のシナリオで、azd と Azure CLI の併用による構成ドリフトを体験する：
 
 **シナリオ A: Azure CLI でのトラフィック変更後の azd deploy**
 
@@ -578,25 +585,14 @@ services:
 └── docs/
     ├── 00-setup.md              # 環境セットアップガイド
     ├── 01-single-mode/
-    │   ├── README.md            # Single モード概要
-    │   ├── azd-operations.md    # azd での操作ガイド
-    │   └── cli-operations.md    # Azure CLI での操作ガイド
+    │   └── README.md            # Single モード概要とハンズオン
     ├── 02-multiple-mode/
-    │   ├── README.md            # Multiple モード概要
-    │   ├── azd-operations.md    # azd での操作ガイド
-    │   ├── cli-operations.md    # Azure CLI での操作ガイド
+    │   ├── README.md            # Multiple モード概要とハンズオン
     │   └── traffic-split.md     # トラフィック分割の詳細
     ├── 03-labels-mode/
-    │   ├── README.md            # Labels モード概要
-    │   ├── azd-operations.md    # azd での操作ガイド
-    │   └── cli-operations.md    # Azure CLI での操作（ラベル管理）
-    ├── 04-tool-comparison/
-    │   ├── README.md            # ツール比較概要
-    │   ├── state-drift.md       # 状態乖離の解説と体験
-    │   └── best-practices.md    # 併用のベストプラクティス
-    └── appendix/
-        ├── command-reference.md # コマンドリファレンス
-        └── troubleshooting.md   # トラブルシューティング
+    │   └── README.md            # Labels モード概要とハンズオン
+    └── 04-tool-comparison/
+        └── README.md            # ツール比較概要（構成ドリフトの注意点含む）
 ```
 
 ## 監視スクリプト仕様

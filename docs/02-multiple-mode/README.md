@@ -83,22 +83,56 @@ source <(azd env get-values)
 APP_VERSION = "2.0.0"
 ```
 
-3. 新しいバージョンをデプロイ：
+3. `azd publish` で新しいイメージをビルド・プッシュ：
 
 ```bash
-azd deploy --service sample-app-multiple
+# sample-app-multiple サービスのイメージをビルドしてレジストリにプッシュ
+azd publish sample-app-multiple
 ```
 
-4. デプロイ後、バージョンを確認：
+> 📝 **azd publish について**: `azd publish` は `azd deploy` と異なり、コンテナイメージのビルドとレジストリへのプッシュのみを行います。Container App の更新は行いません。Multiple モードでは、既存のトラフィック設定を維持しながら新しいリビジョンを追加するため、この方法を使用します。
+
+> ⚠️ **なぜ azd deploy を使わないのか**: `azd deploy` は Bicep テンプレートによる宣言的デプロイを行います。新しいリビジョンが作成されると同時に、Bicep で定義されたトラフィック設定（通常 100%）が適用されるため、既存のトラフィック分割が失われます。これは Multiple モードの「段階的なトラフィック移行」という価値を損なうため、`azd publish` + `az containerapp update` の組み合わせを使用します。
+
+4. プッシュされたイメージを確認：
 
 ```bash
-curl -s $SERVICE_SAMPLE_APP_MULTIPLE_URI | jq .version
-# まだ "1.0.0" と表示される（新しいリビジョンにトラフィックは振られていない）
+# azd の環境変数を現在のシェルに読み込み
+source <(azd env get-values)
+
+# リポジトリ名を環境変数から抽出
+REPO_NAME=$(echo $SERVICE_SAMPLE_APP_MULTIPLE_IMAGE_NAME | sed 's|^[^/]*/||' | sed 's|:[^:]*$||')
+
+# プッシュされたイメージタグを確認
+az acr repository show-tags \
+  --name ${AZURE_CONTAINER_REGISTRY_NAME} \
+  --repository ${REPO_NAME} \
+  --orderby time_desc \
+  --top 3 \
+  --output table
 ```
 
-> **ポイント**: Multiple モードでは、新しいリビジョンがデプロイされてもトラフィックは自動的に切り替わりません。これが Single モードとの大きな違いです。
+出力例：
+```
+Result
+---------------------
+azd-deploy-1764925393
+azd-deploy-1764919413
+```
 
-5. リビジョン一覧を確認：
+5. 最新のイメージタグで新しいリビジョンを作成：
+
+```bash
+# 最新タグを変数に設定（上記出力の一番上のタグ）
+IMAGE_TAG="azd-deploy-1764925393"  # 実際の出力に合わせて変更
+
+az containerapp update \
+  --name $SERVICE_SAMPLE_APP_MULTIPLE_NAME \
+  --resource-group $AZURE_RESOURCE_GROUP_NAME \
+  --image ${AZURE_CONTAINER_REGISTRY_ENDPOINT}/${REPO_NAME}:${IMAGE_TAG}
+```
+
+6. リビジョン一覧を確認：
 
 ```bash
 az containerapp revision list \
@@ -107,7 +141,9 @@ az containerapp revision list \
   --output table
 ```
 
-6. トラフィック分割を設定（80:20）：
+> **ポイント**: Multiple モードでは、`az containerapp update` で新しいリビジョンを作成しても、既存のトラフィック設定が維持されます。新しいリビジョンは 0% のトラフィックで開始されるため、安全にテストできます。
+
+7. トラフィック分割を設定（80:20）：
 
 ```bash
 az containerapp ingress traffic set \
@@ -116,11 +152,11 @@ az containerapp ingress traffic set \
   --revision-weight <old-revision>=80 <new-revision>=20
 ```
 
-7. 監視スクリプトの出力を観察：
-   - デプロイ中（手順 2〜3）も応答が途切れないこと
-   - トラフィック分割設定後（手順 6 以降）、2つの異なるリビジョンからの応答が混在すること
+8. 監視スクリプトの出力を観察：
+   - 新しいリビジョン作成中も応答が途切れないこと
+   - トラフィック分割設定後、2つの異なるリビジョンからの応答が混在すること
 
-8. 監視スクリプトを `Ctrl+C` で停止し、サマリーを確認：
+9. 監視スクリプトを `Ctrl+C` で停止し、サマリーを確認：
    - ホスト名ごとのリクエスト数と割合が表示される
    - 設定した割合（80:20）に近い分布になっていることを確認
 
@@ -128,29 +164,51 @@ az containerapp ingress traffic set \
 
 ### シナリオ 2: 完全移行
 
+1. 監視スクリプトを開始（別ターミナルで）：
+
 ```bash
-# 新しいリビジョンに 100% のトラフィックを割り当て
+source <(azd env get-values)
+./scripts/monitor-app.sh --url $SERVICE_SAMPLE_APP_MULTIPLE_URI --interval 1
+```
+
+2. 新しいリビジョンに 100% のトラフィックを割り当て：
+
+```bash
 az containerapp ingress traffic set \
   --name $SERVICE_SAMPLE_APP_MULTIPLE_NAME \
   --resource-group $AZURE_RESOURCE_GROUP_NAME \
   --revision-weight <new-revision>=100
 ```
 
+3. 監視スクリプトの出力を観察：
+   - トラフィック切り替え中も応答が途切れないこと
+   - すべての応答が新しいリビジョンからになること
+
 ### シナリオ 3: ロールバック
 
 問題が発生した場合、即座に古いリビジョンにロールバック：
 
+1. 監視スクリプトを開始（別ターミナルで、まだ実行中でなければ）：
+
 ```bash
-# 古いリビジョンに 100% のトラフィックを戻す
+source <(azd env get-values)
+./scripts/monitor-app.sh --url $SERVICE_SAMPLE_APP_MULTIPLE_URI --interval 1
+```
+
+2. 古いリビジョンに 100% のトラフィックを戻す：
+
+```bash
 az containerapp ingress traffic set \
   --name $SERVICE_SAMPLE_APP_MULTIPLE_NAME \
   --resource-group $AZURE_RESOURCE_GROUP_NAME \
   --revision-weight <old-revision>=100
 ```
 
+3. 監視スクリプトの出力を観察：
+   - ロールバック中も応答が途切れないこと
+   - すべての応答が古いリビジョンからになること
+
 ## 次のステップ
 
-- [azd での操作](azd-operations.md)
-- [Azure CLI での操作](cli-operations.md)
 - [トラフィック分割の詳細](traffic-split.md)
 - [Labels モードへ進む](../03-labels-mode/README.md)
