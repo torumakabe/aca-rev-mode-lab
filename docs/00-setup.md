@@ -13,7 +13,7 @@
 | ツール | 動作確認済みバージョン | 確認コマンド | インストールガイド |
 |--------|----------------------|-------------|------------------|
 | Azure CLI | 2.81.0 | `az --version` | [Azure CLI のインストール](https://docs.microsoft.com/ja-jp/cli/azure/install-azure-cli) |
-| Azure Developer CLI (azd) | **1.22.0** | `azd version` | [azd のインストール](https://learn.microsoft.com/ja-jp/azure/developer/azure-developer-cli/install-azd) |
+| Azure Developer CLI (azd) | **1.22.2** | `azd version` | [azd のインストール](https://learn.microsoft.com/ja-jp/azure/developer/azure-developer-cli/install-azd) |
 | Docker | 29.1.2 | `docker --version` | [Docker のインストール](https://docs.docker.com/get-docker/) |
 | uv | 0.7.2 | `uv --version` | [uv のインストール](https://docs.astral.sh/uv/getting-started/installation/) |
 | jq | 1.6 | `jq --version` | [jq のインストール](https://jqlang.github.io/jq/download/) |
